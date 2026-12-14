@@ -38,6 +38,7 @@ import org.springframework.test.context.TestContext;
 import org.springframework.test.context.util.TestContextResourceUtils;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import static com.hwssoftware.springmongotest.AnnotationHandlerHelper.*;
@@ -60,7 +61,7 @@ class GridFsAnnotationHandler implements AnnotationHandler<GridFsFile> {
     }
 
     @Override
-    public void cleanup(TestContext context) {
+    public void cleanup(TestContext context, Set<String> keep) {
         for (String dbName : determineDatabaseNames(context)) {
             inGridFsSession(context, dbName, GridFSBucket::drop);
         }

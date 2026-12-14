@@ -177,6 +177,35 @@ public class MyGridFsTest extends MyIntegrationTest {
 }
 ```
 
+## Keeping Collections During Cleanup
+
+Before each `@MongoDBTest` method, the listener deletes all documents from all collections in all databases. Some
+collections must keep their documents, for example the changelog of a migration tool or reference data that a migration
+inserts.
+
+Put `@MongoDBTestConfig` on a test class or on a shared base class. Subclasses inherit it:
+
+```java
+import com.hwssoftware.springmongotest.MongoDBTestConfig;
+
+@MongoDBTestConfig(keep = {"migrationChangelog", "country"})
+public class MyIntegrationTest {
+    // ...
+}
+```
+
+A test method can keep more collections. The listener merges these names with the names from `@MongoDBTestConfig`:
+
+```java
+@Test
+@MongoDBTest(keep = {"person"})
+public void myTest() {
+    // ...
+}
+```
+
+A name in `keep` applies to collections with that name in all databases. The cleanup of GridFS does not use `keep`.
+
 ## Example
 
 For a more thorough example, please check out the [examples](example). It contains a functional Spring Boot application

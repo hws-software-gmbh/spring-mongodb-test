@@ -27,10 +27,11 @@ package com.hwssoftware.springmongotest;
 import org.springframework.test.context.TestContext;
 
 import java.lang.annotation.Annotation;
+import java.util.Set;
 
 interface AnnotationHandler<T extends Annotation> {
 
     void runScript(TestContext context, T annotation);
 
-    void cleanup(TestContext context);
+    void cleanup(TestContext context, Set<String> keep);
 }

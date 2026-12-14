@@ -29,6 +29,9 @@ import org.springframework.test.context.TestContext;
 import org.springframework.test.context.support.AbstractTestExecutionListener;
 
 import java.lang.annotation.Annotation;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
@@ -101,8 +104,9 @@ public class MongoDBTestExecutionListener extends AbstractTestExecutionListener 
     @Override
     public void beforeTestMethod(TestContext context) {
         if (hasMongoDbTestAnnotation(context)) {
-            executeCleanup(context, mongoDB);
-            executeCleanup(context, gridFs);
+            Set<String> keep = collectionsToKeep(context);
+            executeCleanup(context, mongoDB, keep);
+            executeCleanup(context, gridFs, keep);
 
             executePreparation(context, mongoDB, Doc.class);
             executePreparation(context, gridFs, GridFsFile.class);
@@ -117,8 +121,16 @@ public class MongoDBTestExecutionListener extends AbstractTestExecutionListener 
         ma.forEach(a -> preparator.runScript(context, a));
     }
 
-    private <T extends Annotation> void executeCleanup(TestContext context, AnnotationHandler<T> preparator) {
-        preparator.cleanup(context);
+    private <T extends Annotation> void executeCleanup(TestContext context, AnnotationHandler<T> preparator, Set<String> keep) {
+        preparator.cleanup(context, keep);
+    }
+
+    private Set<String> collectionsToKeep(TestContext context) {
+        Set<String> keep = new LinkedHashSet<>();
+        MongoDBTestConfig config = AnnotatedElementUtils.findMergedAnnotation(context.getTestClass(), MongoDBTestConfig.class);
+        if (config != null) keep.addAll(Arrays.asList(config.keep()));
+        keep.addAll(Arrays.asList(context.getTestMethod().getAnnotation(MongoDBTest.class).keep()));
+        return Collections.unmodifiableSet(keep);
     }
 
     private boolean hasMongoDbTestAnnotation(TestContext context) {

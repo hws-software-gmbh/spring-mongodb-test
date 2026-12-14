@@ -36,6 +36,7 @@ import org.springframework.test.context.util.TestContextResourceUtils;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -59,9 +60,11 @@ class MongoDBAnnotationHandler implements AnnotationHandler<Doc> {
     }
 
     @Override
-    public void cleanup(TestContext context) {
+    public void cleanup(TestContext context, Set<String> keep) {
         for (String dbName : determineDatabaseNames(context)) {
-            inDbSession(context, dbName, (db) -> db.listCollectionNames().forEach((name) -> db.getCollection(name).deleteMany(all())));
+            inDbSession(context, dbName, (db) -> db.listCollectionNames().forEach((name) -> {
+                if (!keep.contains(name)) db.getCollection(name).deleteMany(all());
+            }));
         }
     }
 

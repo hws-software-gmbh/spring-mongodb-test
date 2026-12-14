@@ -27,7 +27,13 @@ package com.hwssoftware.springmongotest;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestContext;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -50,8 +56,8 @@ class MongoDBTestExecutionListenerTest {
 
         listener.beforeTestMethod(ctx);
 
-        verify(mongoDB, times(1)).cleanup(ctx);
-        verify(gridFs, times(1)).cleanup(ctx);
+        verify(mongoDB, times(1)).cleanup(eq(ctx), any());
+        verify(gridFs, times(1)).cleanup(eq(ctx), any());
     }
 
     @Test
@@ -61,8 +67,64 @@ class MongoDBTestExecutionListenerTest {
 
         listener.beforeTestMethod(ctx);
 
-        verify(mongoDB, never()).cleanup(any());
-        verify(gridFs, never()).cleanup(any());
+        verify(mongoDB, never()).cleanup(any(), any());
+        verify(gridFs, never()).cleanup(any(), any());
+    }
+
+    @Test
+    public void beforeTestMethodKeepsNothingWithoutKeepConfiguration() throws Exception {
+        doReturn(Fixture.class).when(ctx).getTestClass();
+        when(ctx.getTestMethod()).thenReturn(Fixture.class.getDeclaredMethod("annotated"));
+
+        listener.beforeTestMethod(ctx);
+
+        verify(mongoDB).cleanup(ctx, Collections.emptySet());
+        verify(gridFs).cleanup(ctx, Collections.emptySet());
+    }
+
+    @Test
+    public void beforeTestMethodKeepsCollectionsFromMethodAnnotation() throws Exception {
+        doReturn(Fixture.class).when(ctx).getTestClass();
+        when(ctx.getTestMethod()).thenReturn(Fixture.class.getDeclaredMethod("keepsPerson"));
+
+        listener.beforeTestMethod(ctx);
+
+        verify(mongoDB).cleanup(ctx, setOf("person"));
+    }
+
+    @Test
+    public void beforeTestMethodKeepsCollectionsFromClassAnnotation() throws Exception {
+        doReturn(ConfiguredFixture.class).when(ctx).getTestClass();
+        when(ctx.getTestMethod()).thenReturn(ConfiguredFixture.class.getDeclaredMethod("annotated"));
+
+        listener.beforeTestMethod(ctx);
+
+        verify(mongoDB).cleanup(ctx, setOf("changelog", "lock"));
+    }
+
+    @Test
+    public void beforeTestMethodKeepsCollectionsFromInheritedClassAnnotation() throws Exception {
+        doReturn(InheritingFixture.class).when(ctx).getTestClass();
+        when(ctx.getTestMethod()).thenReturn(InheritingFixture.class.getDeclaredMethod("annotated"));
+
+        listener.beforeTestMethod(ctx);
+
+        verify(mongoDB).cleanup(ctx, setOf("changelog", "lock"));
+    }
+
+    @Test
+    public void beforeTestMethodMergesClassAndMethodKeepConfiguration() throws Exception {
+        doReturn(InheritingFixture.class).when(ctx).getTestClass();
+        when(ctx.getTestMethod()).thenReturn(InheritingFixture.class.getDeclaredMethod("keepsPerson"));
+
+        listener.beforeTestMethod(ctx);
+
+        verify(mongoDB).cleanup(ctx, setOf("changelog", "lock", "person"));
+        verify(gridFs).cleanup(ctx, setOf("changelog", "lock", "person"));
+    }
+
+    private static Set<String> setOf(String... names) {
+        return new HashSet<>(Arrays.asList(names));
     }
 
     static class Fixture {
@@ -71,6 +133,28 @@ class MongoDBTestExecutionListenerTest {
         }
 
         void notAnnotated() {
+        }
+
+        @MongoDBTest(keep = {"person"})
+        void keepsPerson() {
+        }
+    }
+
+    @MongoDBTestConfig(keep = {"changelog", "lock"})
+    static class ConfiguredFixture {
+        @MongoDBTest
+        void annotated() {
+        }
+    }
+
+    static class InheritingFixture extends ConfiguredFixture {
+        @Override
+        @MongoDBTest
+        void annotated() {
+        }
+
+        @MongoDBTest(keep = {"person", "lock"})
+        void keepsPerson() {
         }
     }
 }
